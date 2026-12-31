@@ -1,0 +1,202 @@
+[
+  {
+    "title": "Create a link and open it",
+    "explanation": "The code is generated. Opening it redirects to the address.",
+    "steps": [
+      {
+        "request": "POST /api/links",
+        "body": {
+          "url": "https://example.com/very/long"
+        },
+        "save": {
+          "code": "code"
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "url": "https://example.com/very/long",
+            "expiresAt": null,
+            "expired": false,
+            "visits": 0
+          }
+        }
+      },
+      {
+        "request": "GET /{{code}}",
+        "expect": {
+          "status": 302,
+          "headers": {
+            "location": "https://example.com/very/long"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "A custom alias",
+    "explanation": "The alias becomes the code. It can be used only once.",
+    "steps": [
+      {
+        "request": "POST /api/links",
+        "body": {
+          "url": "https://example.com/very/long",
+          "alias": "summer-sale"
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "code": "summer-sale",
+            "url": "https://example.com/very/long"
+          }
+        }
+      },
+      {
+        "request": "POST /api/links",
+        "body": {
+          "url": "https://example.org/",
+          "alias": "summer-sale"
+        },
+        "expect": {
+          "status": 409,
+          "body": {
+            "error": {
+              "code": "ALIAS_TAKEN"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Every visit counts",
+    "explanation": "Looking at the details is not a visit.",
+    "steps": [
+      {
+        "request": "POST /api/links",
+        "body": {
+          "url": "https://example.com/very/long"
+        },
+        "save": {
+          "code": "code"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "GET /{{code}}",
+        "repeat": 3,
+        "expect": {
+          "statuses": [
+            302,
+            302,
+            302
+          ]
+        }
+      },
+      {
+        "request": "GET /api/links/{{code}}",
+        "expect": {
+          "status": 200,
+          "body": {
+            "visits": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "A link expires",
+    "explanation": "The link lasts one second. Its details stay available.",
+    "steps": [
+      {
+        "request": "POST /api/links",
+        "body": {
+          "url": "https://example.com/very/long",
+          "expiresInSeconds": 1
+        },
+        "save": {
+          "code": "code"
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "expired": false
+          }
+        }
+      },
+      {
+        "request": "GET /{{code}}",
+        "withinSeconds": 3,
+        "expect": {
+          "status": 410,
+          "body": {
+            "error": {
+              "code": "LINK_EXPIRED"
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/links/{{code}}",
+        "expect": {
+          "status": 200,
+          "body": {
+            "expired": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "A deleted link stops working",
+    "explanation": "Also when it was opened before.",
+    "steps": [
+      {
+        "request": "POST /api/links",
+        "body": {
+          "url": "https://example.com/very/long"
+        },
+        "save": {
+          "code": "code"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "GET /{{code}}",
+        "expect": {
+          "status": 302
+        }
+      },
+      {
+        "request": "DELETE /api/links/{{code}}",
+        "expect": {
+          "status": 204
+        }
+      },
+      {
+        "request": "GET /{{code}}",
+        "expect": {
+          "status": 404
+        }
+      }
+    ]
+  },
+  {
+    "title": "Only web addresses can be shortened",
+    "explanation": "The address must start with http or https.",
+    "steps": [
+      {
+        "request": "POST /api/links",
+        "body": {
+          "url": "javascript:alert(1)"
+        },
+        "expect": {
+          "status": 400
+        }
+      }
+    ]
+  }
+]
